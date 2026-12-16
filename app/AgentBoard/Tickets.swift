@@ -87,13 +87,14 @@ enum JiraAPI {
     // category: "new" = To Do, "indeterminate" = In Progress, nil = both
     static func tickets(person: JiraPerson?, category: String?) async throws -> [Ticket] {
         let who = person.map { "\"\($0.accountId)\"" } ?? "currentUser()"
-        let cats = category == "new" ? "\"To Do\"" : category == "indeterminate" ? "\"In Progress\"" : "\"To Do\",\"In Progress\""
-        let jql = "assignee = \(who) AND statusCategory in (\(cats)) ORDER BY updated DESC"
+        let names = category == "new" ? "\"To Do\"" : category == "indeterminate" ? "\"In Progress\"" : "\"To Do\",\"In Progress\""
+        // the statuses by name, so others in the same category (Merged, In Review...) stay out
+        let jql = "assignee = \(who) AND status in (\(names)) ORDER BY updated DESC"
         let data = try await request("rest/api/3/search/jql", query: [
             .init(name: "jql", value: jql), .init(name: "fields", value: "summary,status,timetracking"),
             .init(name: "maxResults", value: "50")])
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        return (json["issues"] as? [[String: Any]] ?? []).compactMap { issue in
+        let all: [Ticket] = (json["issues"] as? [[String: Any]] ?? []).compactMap { issue in
             guard let key = issue["key"] as? String, let f = issue["fields"] as? [String: Any] else { return nil }
             let status = f["status"] as? [String: Any]
             let cat = (status?["statusCategory"] as? [String: Any])?["key"] as? String ?? "new"
@@ -102,6 +103,8 @@ enum JiraAPI {
                           category: cat, estimate: time?["originalEstimate"] as? String ?? "",
                           spent: time?["timeSpent"] as? String ?? "")
         }
+        // To Do first, then In Progress; each group keeps Jira's most-recently-updated order
+        return all.filter { $0.status.lowercased() == "to do" } + all.filter { $0.status.lowercased() != "to do" }
     }
 
     static func people(matching text: String) async throws -> [JiraPerson] {
@@ -169,6 +172,7 @@ struct TicketsView: View {
             }
             if editingConnection { connection } else { list }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .onAppear { if Jira.configured { model.load() } }
     }
 
@@ -225,7 +229,7 @@ struct TicketsView: View {
                 VStack(spacing: 6) { ForEach(model.tickets) { TicketRow(ticket: $0, onSaved: { model.load() }) } }
             }
             .scrollIndicators(.never)
-            .frame(maxHeight: 420)
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -252,7 +256,7 @@ private struct TicketRow: View {
     @State private var problem: String?
 
     private var dirty: Bool { estimate.trimmingCharacters(in: .whitespaces) != ticket.estimate }
-    private var inProgress: Bool { ticket.category == "indeterminate" }
+    private var inProgress: Bool { ticket.status.lowercased() == "in progress" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

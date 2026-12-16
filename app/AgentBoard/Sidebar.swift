@@ -195,6 +195,7 @@ struct SidebarView: View {
             header
             if model.showTickets {
                 TicketsView(done: { model.showTickets = false })
+                    .frame(maxHeight: boxHeight > 0 ? .infinity : screenRoom - 100)
             } else if model.showNewAgent {
                 NewAgentView(suggestedFolder: model.cards.max { $0.lastActive < $1.lastActive }?.cwd ?? NSHomeDirectory(),
                              done: { withAnimation(.easeOut(duration: 0.15)) { model.showNewAgent = false } })
