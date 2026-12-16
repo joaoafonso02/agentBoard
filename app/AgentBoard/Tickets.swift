@@ -18,7 +18,15 @@ enum Jira {
             let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
             var out: AnyObject?
-            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
+            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else {
+                // a token saved in the preferences by 1.1.2 moves into the Keychain, and the plain copy goes
+                if let old = UserDefaults.standard.string(forKey: "jiraToken"), !old.isEmpty {
+                    token = old
+                    UserDefaults.standard.removeObject(forKey: "jiraToken")
+                    return old
+                }
+                return ""
+            }
             return String(data: d, encoding: .utf8) ?? ""
         }
         set {
