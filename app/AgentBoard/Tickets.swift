@@ -1,8 +1,10 @@
 import AppKit
+import Security
 import SwiftUI
 
-// Jira connection: site, email and API token, all in the app's preferences.
+// Jira connection: site and email in the preferences, the API token in the Keychain.
 enum Jira {
+    static let service = "agentboard.jira"
     static var site: String {
         get { UserDefaults.standard.string(forKey: "jiraSite") ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: "jiraSite") }
@@ -11,10 +13,22 @@ enum Jira {
         get { UserDefaults.standard.string(forKey: "jiraEmail") ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: "jiraEmail") }
     }
-    // kept in the app's preferences (no Keychain: it asked for the Mac password after every update)
     static var token: String {
-        get { UserDefaults.standard.string(forKey: "jiraToken") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: "jiraToken") }
+        get {
+            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+            var out: AnyObject?
+            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
+            return String(data: d, encoding: .utf8) ?? ""
+        }
+        set {
+            let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+            SecItemDelete(base as CFDictionary)
+            guard !newValue.isEmpty else { return }
+            var add = base
+            add[kSecValueData as String] = Data(newValue.utf8)
+            SecItemAdd(add as CFDictionary, nil)
+        }
     }
     static var configured: Bool { !site.isEmpty && !email.isEmpty && !token.isEmpty }
 
@@ -169,9 +183,9 @@ struct TicketsView: View {
             Text("Email").font(.board(size: 12, weight: .semibold))
             TextField("you@company.com", text: $email).textFieldStyle(.roundedBorder)
             Text("API token").font(.board(size: 12, weight: .semibold))
-            SecureField(Jira.token.isEmpty ? "paste a token" : "saved — paste to replace", text: $token)
+            SecureField(Jira.token.isEmpty ? "paste a token" : "saved in the Keychain — paste to replace", text: $token)
                 .textFieldStyle(.roundedBorder)
-            Text("Create one at id.atlassian.com → Security → API tokens. It is stored in this app's preferences on your Mac.")
+            Text("Create one at id.atlassian.com → Security → API tokens. It is stored in your macOS Keychain.")
                 .font(.board(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Save") {
