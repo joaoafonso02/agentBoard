@@ -8,6 +8,7 @@ final class SidebarModel: ObservableObject {
     // which page the board shows instead of its cards (⚙ settings, + new agent)
     @Published var showSettings = false
     @Published var showNewAgent = false
+    @Published var showTickets = false
     // the card just taken off with −, for Undo; and how many are off the board in all
     @Published var lastRemoved: Card?
     @Published var removedCount = 0
@@ -192,7 +193,9 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            if model.showNewAgent {
+            if model.showTickets {
+                TicketsView(done: { model.showTickets = false })
+            } else if model.showNewAgent {
                 NewAgentView(suggestedFolder: model.cards.max { $0.lastActive < $1.lastActive }?.cwd ?? NSHomeDirectory(),
                              done: { withAnimation(.easeOut(duration: 0.15)) { model.showNewAgent = false } })
             } else if model.showSettings {
@@ -221,7 +224,7 @@ struct SidebarView: View {
                 cards
             }
         }
-        .id(model.showNewAgent ? "new" : model.showSettings ? "settings" : look)
+        .id(model.showTickets ? "tickets" : model.showNewAgent ? "new" : model.showSettings ? "settings" : look)
         .padding(.horizontal, 14).padding(.top, 14)
         // a strip below the cards for the resize grip, so it never sits on a card
         .padding(.bottom, 28)
@@ -420,7 +423,16 @@ struct SidebarView: View {
                     .background(Capsule().fill(Mood.waiting.colors[1]))
             }
             Spacer(minLength: 0)
-            Button { withAnimation(.easeOut(duration: 0.15)) { model.showNewAgent.toggle(); model.showSettings = false } } label: {
+            Button { withAnimation(.easeOut(duration: 0.15)) { model.showTickets.toggle(); model.showSettings = false; model.showNewAgent = false } } label: {
+                Image(systemName: model.showTickets ? "xmark" : "checklist")
+                    .font(.board(size: 11, weight: .bold))
+                    .foregroundStyle(model.showTickets ? Huddle.lime : .secondary)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(.primary.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .help(model.showTickets ? "Close tickets" : "My tickets")
+            Button { withAnimation(.easeOut(duration: 0.15)) { model.showNewAgent.toggle(); model.showSettings = false; model.showTickets = false } } label: {
                 Image(systemName: model.showNewAgent ? "xmark" : "plus")
                     .font(.board(size: 11, weight: .bold))
                     .foregroundStyle(model.showNewAgent ? Huddle.lime : .secondary)
@@ -429,7 +441,7 @@ struct SidebarView: View {
             }
             .buttonStyle(.plain)
             .help(model.showNewAgent ? "Cancel" : "New agent")
-            Button { withAnimation(.easeOut(duration: 0.15)) { model.showSettings.toggle(); model.showNewAgent = false } } label: {
+            Button { withAnimation(.easeOut(duration: 0.15)) { model.showSettings.toggle(); model.showNewAgent = false; model.showTickets = false } } label: {
                 Image(systemName: model.showSettings ? "xmark" : "gearshape")
                     .font(.board(size: 11, weight: .bold))
                     .foregroundStyle(model.showSettings ? Huddle.lime : .secondary)

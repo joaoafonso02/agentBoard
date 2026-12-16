@@ -19,6 +19,7 @@ files = {
  'AgentBoard/NewAgent.swift': ['app'],
  'AgentBoard/Notifier.swift': ['app'],
  'AgentBoard/ModInstaller.swift': ['app'],
+ 'AgentBoard/Tickets.swift': ['app'],
  'AgentBoard/Sidebar.swift': ['app'],
 }
 other = ['AgentBoard/Info.plist', 'AgentBoard/AgentBoard.entitlements']
